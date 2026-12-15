@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  applyRecognitionResults,
-  initialFollow,
-  MARKER_STEP_MS,
-  nextMarker,
-  placeFollow,
-  type FollowState,
-} from './follow.ts';
+import { applyRecognitionResults, initialFollow, placeFollow, type FollowState } from './follow.ts';
 
 type RecognitionAlternative = { transcript: string };
 
@@ -71,8 +64,6 @@ export function useSpeechFollow(norms: string[]): {
   normsRef.current = norms;
 
   const stateRef = useRef<FollowState>(initialFollow());
-  const displayRef = useRef(0);
-  const easeRef = useRef<number | null>(null);
   const wantRef = useRef(false);
   const fatalRef = useRef(false);
   const sessionRef = useRef(0);
@@ -82,43 +73,10 @@ export function useSpeechFollow(norms: string[]): {
   const recentEndsRef = useRef<number[]>([]);
   const recRef = useRef<Recognition | null>(null);
 
-  const stopEase = useCallback(() => {
-    if (easeRef.current != null) {
-      window.clearTimeout(easeRef.current);
-      easeRef.current = null;
-    }
+  const publish = useCallback((next: FollowState) => {
+    stateRef.current = next;
+    setActiveIndex((current) => (current === next.active ? current : next.active));
   }, []);
-
-  const tick = useCallback(() => {
-    const target = stateRef.current.active;
-    const shown = displayRef.current;
-    if (shown === target) {
-      easeRef.current = null;
-      return;
-    }
-    const next = nextMarker(shown, target);
-    displayRef.current = next;
-    setActiveIndex(next);
-    easeRef.current = window.setTimeout(tick, MARKER_STEP_MS);
-  }, []);
-
-  const publish = useCallback(
-    (next: FollowState, immediate = false) => {
-      stateRef.current = next;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (immediate || reduced) {
-        stopEase();
-        if (displayRef.current !== next.active) {
-          displayRef.current = next.active;
-          setActiveIndex(next.active);
-        }
-        return;
-      }
-      if (displayRef.current === next.active || easeRef.current != null) return;
-      easeRef.current = window.setTimeout(tick, MARKER_STEP_MS);
-    },
-    [stopEase, tick],
-  );
 
   const ensureRec = useCallback((): Recognition | null => {
     const Ctor = recognitionCtor();
@@ -134,8 +92,8 @@ export function useSpeechFollow(norms: string[]): {
     rec.onstart = () => {
       boundSessionRef.current = sessionRef.current;
       startedAtRef.current = Date.now();
-      const committed = stateRef.current.committed;
-      publish({ committed, seen: 0, active: committed, lastInterim: null });
+      const current = stateRef.current;
+      publish({ committed: current.committed, seen: 0, active: current.active });
       setListening(true);
       setError(null);
     };
@@ -238,7 +196,7 @@ export function useSpeechFollow(norms: string[]): {
 
   const jumpTo = useCallback(
     (index: number) => {
-      publish(placeFollow(index, normsRef.current.length), true);
+      publish(placeFollow(index, normsRef.current.length));
       sessionRef.current += 1;
       if (!wantRef.current || !recRef.current) return;
       expectAbortRef.current = true;
@@ -276,14 +234,13 @@ export function useSpeechFollow(norms: string[]): {
   useEffect(() => {
     return () => {
       wantRef.current = false;
-      stopEase();
       try {
         recRef.current?.abort();
       } catch {
         /* already stopped */
       }
     };
-  }, [stopEase]);
+  }, []);
 
   return { supported, listening, activeIndex, error, toggle, stop, jumpTo };
 }
