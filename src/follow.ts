@@ -10,9 +10,17 @@ export type FollowState = {
   committed: number;
   /** How many leading results in this recognition session are already final. */
   seen: number;
-  /** Exclusive index shown on screen, including the latest interim guess. */
+  /**
+   * Stable place recognition has accepted. The on-screen marker walks
+   * toward this one word at a time instead of copying it directly.
+   */
   active: number;
+  /** End index of the previous interim guess, or null when there isn't one. */
+  lastInterim: number | null;
 };
+
+/** Delay between on-screen marker steps while catching up to recognition. */
+export const MARKER_STEP_MS = 80;
 
 /** How many upcoming words are marked as the phrase you are about to say. */
 export const PHRASE_LOOKAHEAD = 5;
@@ -28,18 +36,25 @@ export function wordPhase(index: number, active: number, total: number): WordPha
 }
 
 export function initialFollow(): FollowState {
-  return { committed: 0, seen: 0, active: 0 };
+  return { committed: 0, seen: 0, active: 0, lastInterim: null };
 }
 
 export function placeFollow(index: number, total: number): FollowState {
   const committed = clamp(index, total);
-  return { committed, seen: 0, active: committed };
+  return { committed, seen: 0, active: committed, lastInterim: null };
+}
+
+/** Move the on-screen marker a single word toward the stable target. */
+export function nextMarker(shown: number, target: number): number {
+  if (shown === target) return shown;
+  return shown < target ? shown + 1 : shown - 1;
 }
 
 /**
  * Fold one SpeechRecognition result list into the follow cursor.
- * Final chunks advance the committed cursor once. Interim chunks are
- * re-aligned from that cursor every time, and only move the highlight forward.
+ * Final results set the stable target. A partial result advances that
+ * target by at most one word, and only when the same guess is still
+ * holding from the previous partial.
  */
 export function applyRecognitionResults(
   state: FollowState,
@@ -49,25 +64,35 @@ export function applyRecognitionResults(
   const total = norms.length;
   let cursor = clamp(state.committed, total);
   let seen = state.seen > results.length ? 0 : state.seen;
+  let target = clamp(state.active, total);
+  let lastInterim = state.lastInterim;
+  const committedBefore = cursor;
 
   for (let i = seen; i < results.length; i++) {
     if (!results[i].final) break;
     const hit = alignAlternatives(results[i].transcripts, norms, cursor);
     if (hit) cursor = hit.end;
     seen = i + 1;
+    lastInterim = null;
   }
 
-  let active = cursor;
+  if (cursor !== committedBefore) target = cursor;
+
   const last = results[results.length - 1];
   if (last && !last.final) {
     const hit = alignAlternatives(last.transcripts, norms, cursor);
-    if (hit && hit.end >= cursor) active = hit.end;
+    const proposed = hit && hit.end > target ? hit.end : null;
+    if (proposed !== null && lastInterim !== null && lastInterim > target && proposed - lastInterim <= 1) {
+      target = Math.min(proposed, target + 1);
+    }
+    lastInterim = proposed;
   }
 
   return {
     committed: cursor,
     seen,
-    active: clamp(active, total),
+    active: clamp(target, total),
+    lastInterim,
   };
 }
 

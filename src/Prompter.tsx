@@ -96,12 +96,13 @@ export function Prompter({ script, onNewScript }: { script: string; onNewScript:
     const focus = Math.min(activeIndex, Math.max(total - 1, 0));
     const target = root.querySelector<HTMLElement>(`[data-index="${focus}"]`);
     if (!target) return;
-    programmaticUntilRef.current = Date.now() + 900;
+    const rootRect = root.getBoundingClientRect();
+    const wordRect = target.getBoundingClientRect();
+    const delta = wordRect.top + wordRect.height / 2 - (rootRect.top + rootRect.height / 2);
+    if (Math.abs(delta) < 28) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({
-      block: 'center',
-      behavior: reduce || activeIndex === 0 ? 'auto' : 'smooth',
-    });
+    programmaticUntilRef.current = Date.now() + (reduce ? 250 : 1400);
+    root.scrollTo({ top: root.scrollTop + delta, behavior: reduce ? 'auto' : 'smooth' });
   }, [activeIndex, total, followEpoch]);
 
   const hint = !supported

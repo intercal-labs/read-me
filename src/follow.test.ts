@@ -4,6 +4,7 @@ import { tokenize, wordNorms } from './align.ts';
 import {
   applyRecognitionResults,
   initialFollow,
+  nextMarker,
   PHRASE_LOOKAHEAD,
   placeFollow,
   wordPhase,
@@ -22,20 +23,38 @@ function say(state: FollowState, transcript: string, final: boolean, prior: stri
 }
 
 describe('applyRecognitionResults', () => {
-  it('lets interim text move the highlight and waits to commit until final', () => {
+  it('holds a partial until it repeats, then advances one word', () => {
     let state = initialFollow();
-    state = say(state, 'welcome', false);
+    state = say(state, 'welcome back to the show', false);
+    assert.equal(state.committed, 0);
+    assert.equal(state.active, 0);
+
+    state = say(state, 'welcome back to the show', false);
     assert.equal(state.committed, 0);
     assert.equal(state.active, 1);
 
+    state = say(state, 'welcome back to the show today only save twenty percent on every order', false);
+    assert.equal(state.active, 1);
+
     state = say(state, 'welcome back to', false);
-    assert.equal(state.committed, 0);
-    assert.equal(state.active, 3);
+    assert.equal(state.active, 2);
 
     state = applyRecognitionResults(state, [{ final: true, transcripts: ['welcome back to'] }], norms);
     assert.equal(state.committed, 3);
     assert.equal(state.active, 3);
     assert.equal(state.seen, 1);
+  });
+
+  it('walks the on-screen marker one word at a time', () => {
+    const seen: number[] = [];
+    let shown = 0;
+    while (shown !== 4) {
+      shown = nextMarker(shown, 4);
+      seen.push(shown);
+    }
+    assert.deepEqual(seen, [1, 2, 3, 4]);
+    assert.equal(nextMarker(4, 1), 3);
+    assert.equal(nextMarker(2, 2), 2);
   });
 
   it('does not apply the same final twice, then continues', () => {
@@ -53,7 +72,17 @@ describe('applyRecognitionResults', () => {
       norms,
     );
     assert.equal(state.committed, 2);
-    assert.equal(state.active, 5);
+    assert.equal(state.active, 2);
+
+    state = applyRecognitionResults(
+      state,
+      [
+        { final: true, transcripts: ['welcome back'] },
+        { final: false, transcripts: ['to the show'] },
+      ],
+      norms,
+    );
+    assert.equal(state.active, 3);
 
     state = applyRecognitionResults(
       state,
