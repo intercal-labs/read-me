@@ -8,6 +8,8 @@
   --read: #9c9388;
   --amber: #e4a322;
   --amber-ink: #241a08;
+  --next: #2c6b73;
+  --next-ink: #f4fbfa;
   --record: #e15b3a;
   --serif: "Iowan Old Style", Palatino, "Palatino Linotype", "Liberation Serif", Georgia, serif;
   --sans: "Avenir Next", "Segoe UI", "Liberation Sans", "Nimbus Sans", sans-serif;
@@ -296,6 +298,14 @@ textarea::placeholder {
   box-shadow:
     0.14em 0 0 var(--amber),
     -0.12em 0 0 var(--amber);
+}
+
+.word.next {
+  background: var(--next);
+  color: var(--next-ink);
+  box-shadow:
+    0.1em 0 0 var(--next),
+    -0.08em 0 0 var(--next);
 }
 
 .gap {

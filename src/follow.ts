@@ -14,6 +14,19 @@ export type FollowState = {
   active: number;
 };
 
+/** How many upcoming words are marked as the phrase you are about to say. */
+export const PHRASE_LOOKAHEAD = 5;
+
+export type WordPhase = 'read' | 'now' | 'next' | 'ahead';
+
+export function wordPhase(index: number, active: number, total: number): WordPhase {
+  if (total <= 0 || active >= total) return 'read';
+  if (index < active) return 'read';
+  if (index === active) return 'now';
+  if (index <= active + PHRASE_LOOKAHEAD) return 'next';
+  return 'ahead';
+}
+
 export function initialFollow(): FollowState {
   return { committed: 0, seen: 0, active: 0 };
 }

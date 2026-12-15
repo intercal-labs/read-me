@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { tokenize, wordNorms } from './align.ts';
-import { applyRecognitionResults, initialFollow, placeFollow, type FollowState } from './follow.ts';
+import {
+  applyRecognitionResults,
+  initialFollow,
+  PHRASE_LOOKAHEAD,
+  placeFollow,
+  wordPhase,
+  type FollowState,
+} from './follow.ts';
 
 const script = 'Welcome back to the show. Today only, save twenty percent on every order.';
 const norms = wordNorms(tokenize(script));
@@ -93,6 +100,23 @@ describe('applyRecognitionResults', () => {
       }
       assert.equal(state.active, norms.length);
     }
+  });
+
+  it('marks the spoken word, then a short phrase, and leaves the rest unmarked', () => {
+    assert.equal(PHRASE_LOOKAHEAD, 5);
+    const total = 12;
+    assert.equal(wordPhase(0, 0, total), 'now');
+    for (let index = 1; index <= 5; index++) assert.equal(wordPhase(index, 0, total), 'next');
+    assert.equal(wordPhase(6, 0, total), 'ahead');
+
+    assert.equal(wordPhase(2, 3, total), 'read');
+    assert.equal(wordPhase(3, 3, total), 'now');
+    assert.equal(wordPhase(8, 3, total), 'next');
+    assert.equal(wordPhase(9, 3, total), 'ahead');
+
+    assert.equal(wordPhase(8, 8, 10), 'now');
+    assert.equal(wordPhase(9, 8, 10), 'next');
+    assert.equal(wordPhase(4, 12, total), 'read');
   });
 
   it('places the cursor without replaying old audio into the new spot', () => {

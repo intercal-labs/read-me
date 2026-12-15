@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tokenize, wordNorms, type Segment } from './align.ts';
+import { wordPhase } from './follow.ts';
 import { useSpeechFollow } from './useSpeechFollow.ts';
 
 export function Prompter({ script, onNewScript }: { script: string; onNewScript: () => void }) {
@@ -195,7 +196,7 @@ function renderSegment(
       key={`w-${segment.index}`}
       index={segment.index}
       display={segment.display}
-      phase={phaseOf(segment.index, active, total)}
+      phase={wordPhase(segment.index, active, total)}
       onJump={onJump}
     />
   );
@@ -209,7 +210,7 @@ const WordSpan = memo(function WordSpan({
 }: {
   index: number;
   display: string;
-  phase: 'now' | 'read' | 'ahead';
+  phase: 'now' | 'next' | 'read' | 'ahead';
   onJump: (index: number) => void;
 }) {
   return (
@@ -222,10 +223,3 @@ const WordSpan = memo(function WordSpan({
     </span>
   );
 });
-
-function phaseOf(index: number, active: number, total: number): 'now' | 'read' | 'ahead' {
-  if (active >= total) return 'read';
-  if (index < active) return 'read';
-  if (index === active) return 'now';
-  return 'ahead';
-}
