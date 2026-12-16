@@ -44,6 +44,34 @@ describe('applyRecognitionResults', () => {
     assert.equal(state.seen, 1);
   });
 
+  it('keeps moving when a partial is only the latest words', () => {
+    let state = say(initialFollow(), 'welcome back to the show', false);
+    assert.equal(state.committed, 0);
+    assert.equal(state.active, 5);
+
+    state = say(state, 'today', false);
+    assert.equal(state.committed, 0);
+    assert.equal(state.active, 6);
+
+    state = say(state, 'only save', false);
+    assert.equal(state.committed, 0);
+    assert.equal(state.active, 8);
+
+    state = say(state, 'the', false);
+    assert.equal(state.active, 8);
+  });
+
+  it('takes the furthest confident alternative in one interim', () => {
+    const state = applyRecognitionResults(
+      initialFollow(),
+      [{ final: false, transcripts: ['welcome', 'welcome back to the show'] }],
+      norms,
+      0,
+    );
+    assert.equal(state.committed, 0);
+    assert.equal(state.active, 5);
+  });
+
   it('does not apply the same final twice, then continues', () => {
     let state = applyRecognitionResults(
       initialFollow(),

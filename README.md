@@ -16,7 +16,7 @@ Open the URL Vite prints (usually http://localhost:5173) in **Chrome**.
 1. Paste a script, drop a `.txt` file, or load the sample.
 2. Open the teleprompter.
 3. Press **Start** and allow the microphone. Space does the same thing.
-4. Read aloud. The amber word is the one you are saying, and the next five words are teal. It moves as you speak, before the sentence is finished, and the page scrolls smoothly to keep that line in view.
+4. Read aloud. The amber word is the one you are saying, and the next five words are teal. Partial results move it while you are still talking, and the page scrolls smoothly to keep that line in view.
 5. **Stop** pauses listening and keeps your place. **Start over** jumps back to the beginning.
 6. Click a word if you need to move the marker yourself. Scrolling pauses auto-follow for a few seconds.
 

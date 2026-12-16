@@ -10,6 +10,7 @@ type RecognitionResult = {
 };
 
 type RecognitionEvent = {
+  resultIndex?: number;
   results: {
     length: number;
     [index: number]: RecognitionResult;
@@ -92,8 +93,7 @@ export function useSpeechFollow(norms: string[]): {
     rec.onstart = () => {
       boundSessionRef.current = sessionRef.current;
       startedAtRef.current = Date.now();
-      const current = stateRef.current;
-      publish({ committed: current.committed, seen: 0, active: current.active });
+      stateRef.current = { ...stateRef.current, seen: 0 };
       setListening(true);
       setError(null);
     };
@@ -105,10 +105,14 @@ export function useSpeechFollow(norms: string[]): {
         const result = event.results[i];
         const transcripts: string[] = [];
         const alts = Math.min(result.length, 3);
-        for (let a = 0; a < alts; a++) transcripts.push(result[a].transcript);
+        for (let a = 0; a < alts; a++) {
+          const transcript = result[a]?.transcript;
+          if (transcript) transcripts.push(transcript);
+        }
         chunks.push({ final: result.isFinal, transcripts });
       }
-      publish(applyRecognitionResults(stateRef.current, chunks, normsRef.current));
+      const resultIndex = event.resultIndex ?? 0;
+      publish(applyRecognitionResults(stateRef.current, chunks, normsRef.current, resultIndex));
     };
 
     rec.onerror = (event) => {
@@ -148,15 +152,25 @@ export function useSpeechFollow(norms: string[]): {
         }
       }
 
-      window.setTimeout(() => {
-        if (!wantRef.current || fatalRef.current) return;
-        try {
-          rec.start();
-        } catch {
-          setListening(false);
-          setError('Speech recognition stopped. Press Start to try again.');
-        }
-      }, 200);
+      // Chrome ends a session on its own at a pause, and sometimes mid-read.
+      // Start the next session in this turn so the following words are not dropped.
+      try {
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.start();
+      } catch {
+        window.setTimeout(() => {
+          if (!wantRef.current || fatalRef.current) return;
+          try {
+            rec.continuous = true;
+            rec.interimResults = true;
+            rec.start();
+          } catch {
+            setListening(false);
+            setError('Speech recognition stopped. Press Start to try again.');
+          }
+        }, 0);
+      }
     };
 
     recRef.current = rec;
@@ -171,6 +185,8 @@ export function useSpeechFollow(norms: string[]): {
     const rec = ensureRec();
     if (!rec) return;
     try {
+      rec.continuous = true;
+      rec.interimResults = true;
       rec.start();
     } catch {
       setListening(true);
